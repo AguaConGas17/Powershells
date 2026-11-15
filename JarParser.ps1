@@ -87,15 +87,19 @@ function Get-JarFlags($jarPath) {
         $totalClasses = $classes.count
         $flagB = $obfuscated -ge (0.4 * $totalClasses)
         if (!$flagC -and $ddIcon) {
-            if ($classPaths.count -eq $script:doomsdayStructure.count) {
-                $flagC = $true
-
-                foreach ($class in $script:doomsdayStructure) {
-                    if (!$classPaths.Contains($class)) {
-                        $flagC = $false
-                        break
+            foreach ($ddStruct in $script:doomsdayStructure) {
+                if ($classPaths.count -eq $ddStruct.count) {
+                    $flagC = $true
+    
+                    foreach ($class in $ddStruct) {
+                        if (!$classPaths.Contains($class)) {
+                            $flagC = $false
+                            break
+                        }
                     }
                 }
+
+                if ($flagC) { break }
             }
         }
 
@@ -115,13 +119,13 @@ function Get-JarFlags($jarPath) {
 }
 function Find-FileReplaces($filePath) {
     $fileName = [System.IO.Path]::GetFileName($filePath)
-    $directory = [System.IO.Path]::GetDirectoryName($filePath)  
+    $directory = [System.IO.Path]::GetDirectoryName($filePath)
     
     $fileID = ($script:journalReplaces.Where( { $_.Name -eq $fileName -and $_.Directory -eq $directory } ))[0]."File ID"
     if (!$fileID) { return }
 
-    $fileInfo = $script:journalReplaces.Where({ $_."File ID" -eq $fileID })
-    $events = @(Get-FileJournal $filePath)
+    $fileInfo = $script:journalReplaces.Where({ $_.Name -eq $fileName -and $_.Directory -eq $directory })
+    $events = @(Get-FileJournal $filePath | Select-Object -Last 3)
 
     return $fileInfo += [pscustomobject]@{"Events" = $events}
 }
@@ -136,8 +140,14 @@ $script:flagCKeywords = @(
     "com/ruffian7/sevenclicker/AutoClicker.class", "me/dewgs/clicker/Main.class", "meteordevelopment/meteorclient/MeteorClient.class"
 )
 $script:doomsdayStructure = @(
-    "mod_d.class", "net/java/f.class", "net/java/g.class", "net/java/h.class", "net/java/i.class", "net/java/k.class",
-    "net/java/l.class", "net/java/n.class", "net/java/r.class", "net/java/s.class", "net/java/t.class", "net/java/y.class"
+    @(
+        "mod_d.class", "net/java/f.class", "net/java/g.class", "net/java/h.class", "net/java/i.class", "net/java/k.class",
+        "net/java/l.class", "net/java/n.class", "net/java/r.class", "net/java/s.class", "net/java/t.class", "net/java/y.class"
+    ),
+    @(
+        "net/java/f.class", "net/java/g.class", "net/java/h.class", "net/java/i.class", "net/java/k.class", "net/java/l.class", 
+        "net/java/n.class", "net/java/r.class", "net/java/s.class", "net/java/t.class", "net/java/y.class"
+    )
 )
 
 $script:journalCache = @{}
@@ -225,15 +235,21 @@ if ($javaPrefetch) {
             $fileInformation = Get-FileJournal $path
 
             if ($fileInformation) {
-                Write-Host "[-] Deleted: $path" -ForegroundColor Yellow
-
                 $event = $fileInformation | Select-Object -Last 1
+                
+                if ($event.Directory -like "$env:TEMP\hsperfdata_*" -and 
+                    $event.Reason -eq "Data extend | File create | File delete | Close") {
+                    continue
+                }
+
                 $fullname = "$($event.Directory)\$($event.Name)"
                 $date = $event.Date
                 $reason = $event.Reason
 
-                Write-Host "`tDeleted as '$fullname'"
-                Write-Host "`t$reason ($date)"
+
+                Write-Host "[-] Deleted: $path" -ForegroundColor Yellow
+                Write-Host "  Deleted as '$fullname'"
+                Write-Host "  $reason ($date)"
             }
             continue
         }
@@ -264,11 +280,11 @@ if ($javaPrefetch) {
                     
                     foreach ($event in $fileInformation.Events) {
                         if (!$event) { continue }
-                        $fullname = "$($event.Directory)\$($event.Name)"
+                        $fullname = $event.Name
                         $date = $event.Date
                         $reason = $event.Reason
     
-                        Write-Host "`t$fullname $reason ($date)"
+                        Write-Host "  $fullname $reason ($date)"
                     }
                 }
                 continue
@@ -287,11 +303,11 @@ if ($javaPrefetch) {
                 
                 foreach ($event in $fileInformation.Events) {
                     if (!$event) { continue }
-                    $fullname = "$($event.Directory)\$($event.Name)"
+                    $fullname = $event.Name
                     $date = $event.Date
                     $reason = $event.Reason
 
-                    Write-Host "`t$fullname $reason ($date)"
+                    Write-Host "  $fullname $reason ($date)"
                 }
             }
             else {
@@ -395,7 +411,11 @@ foreach ($service in @("Diagtrack", "PcaSvc", "DcomLaunch")) {
 
     foreach ($str in $rawstrings) {
         if ($str -match '"([A-Z]:\\.+java.*)" -jar "([A-Z]:\\.+)"') {
-            $strings.Add($Matches[0])
+            $string = $Matches[0]
+
+            if (!$strings.contains($string)) {
+                $strings.Add($string)
+            }
         }
     }
 
@@ -403,7 +423,7 @@ foreach ($service in @("Diagtrack", "PcaSvc", "DcomLaunch")) {
         Write-Host "[X] String(s) found in $service`:" -ForegroundColor DarkRed
 
         foreach ($string in $strings) {
-            Write-Host "`t$string" -ForegroundColor Red
+            Write-Host "  $string" -ForegroundColor Red
         }
     }
     else {
