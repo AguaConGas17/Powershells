@@ -61,7 +61,7 @@ function Get-JarFlags($jarPath) {
             $classes.Add($entry)
             $null = $classPaths.Add($entry.fullname)
 
-            if ($entry.Name.Length -le 7) {
+            if ($entry.Name.Length -le 9) {
                 $obfuscated++
             }
 
@@ -137,7 +137,8 @@ $script:flagAKeywords = @(
     "autojump"  , "autoclicker", "autoclick"
 )
 $script:flagCKeywords = @(
-    "com/ruffian7/sevenclicker/AutoClicker.class", "me/dewgs/clicker/Main.class", "meteordevelopment/meteorclient/MeteorClient.class"
+    'com/ruffian7/sevenclicker/AutoClicker.class', 'me/dewgs/clicker/Main.class', 'meteordevelopment/meteorclient/MeteorClient.class',
+    'keystrokesmod/tw/tr/it.class', 'Hamdulilha/ꚭꚭꚳꚮ$ꚭꚱꚱꚰ.class', 'dev/zprestige/prestige/client/Prestige.class'
 )
 $script:doomsdayStructure = @(
     @(
