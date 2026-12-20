@@ -81,8 +81,7 @@ cls
 
 Write-Host "[- Script made by AguaConGas17 -]" -ForegroundColor Blue
 Write-Host " > https://github.com/AguaConGas17" -ForegroundColor Blue
-Write-Host " > discord.gg/ssa" -ForegroundColor Blue
-Write-Host " > I'll be adding the 'REGISTRY' section back to the script soon.`n" -ForegroundColor Blue
+Write-Host " > discord.gg/ssa`n" -ForegroundColor Blue
 
 $admin = [Security.Principal.WindowsBuiltInRole]::Administrator
 $current = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -389,13 +388,18 @@ if (Test-Path $env:TEMP) {
         $executionTime = [datetime]($lastEntry.Groups[1].Value)
 
         $lastEntrySTR = ("{0} {1} {2}" -f $executionTime.ToString($dateFormat), $lastEntry.Groups[3].Value, $lastEntry.Groups[4].Value)
-        $javaLauncherColor = if ($executionTime -ge $bootTime) { [ConsoleColor]::Red } else { [Console]::ForegroundColor }
 
         Write-Host "  JavaLauncherLog: " -NoNewline
-        Write-Host "$($entries.count) execution(s) found (Last: $lastEntrySTR)" -ForegroundColor $javaLauncherColor
+
+        if ($executionTime -ge $bootTime) {
+            Write-Host "$($entries.count) execution(s) found (Last: $lastEntrySTR)" -ForegroundColor Red
+        }
+        else {
+            Write-Host "$($entries.count) execution(s) found (OUT INSTANCE)" -ForegroundColor Green
+        }
     }
     else {
-        Write-Host "  JavaLauncherLog: Not found"
+        Write-Host "  JavaLauncherLog: Not found" -ForegroundColor Green
     }
 
     if ($jnativeHookFiles) {
@@ -481,4 +485,64 @@ if (Test-Path $prefetchPath) {
 }
 else {
     Write-Host "$prefetchPath not found..." -ForegroundColor Red
+}
+
+Write-Host "`nREGISTRY" -ForegroundColor $titleColor
+
+$registryItems = @(
+    @{
+        Name = "PowerShell Logging"
+        Registry = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
+        Path = "SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging"
+        Key = "EnableScriptBlockLogging"
+    }
+    @{
+        Name = "Activities Cache"
+        Registry = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System"
+        Path = "SOFTWARE\Policies\Microsoft\Windows\System"
+        Key = "EnableActivityFeed"
+    }
+    @{
+        Name = "Prefetch Enable"
+        Registry = "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters"
+        Path = "SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters"
+        Key = "EnablePrefetcher"
+    }
+)
+
+foreach ($registryItem in $registryItems) {
+    Write-Host "L $($registryItem.Name)" -ForegroundColor $subtitleColor
+
+    try {
+        $itemProperty = Get-ItemProperty -LiteralPath $registryItem.Registry -name $registryItem.Key -ErrorAction Stop
+    }
+    catch {
+        Write-Host "  Status: Key not found" -ForegroundColor Yellow
+        Write-Host "  Modified Time: Unknown" -ForegroundColor Yellow
+
+        continue
+    }
+
+    $lastModified = [Registry]::GetLastWriteTime($registryItem.Path)
+    $lastModifiedSTR = $lastModified.ToString($dateFormat)
+
+    $disabled = $itemProperty.$($registryItem.Key) -eq 0
+
+    Write-Host "  Status: " -NoNewline
+
+    if ($disabled) {
+        Write-Host "Disabled" -ForegroundColor Red
+    }
+    else {
+        Write-Host "Enabled" -ForegroundColor Green
+    }
+
+    Write-Host "  Modified Time: " -NoNewline
+
+    if ($lastModified -ge $bootTime.AddMinutes(1)) {
+        Write-Host $lastModifiedSTR -ForegroundColor Red
+    }
+    else {
+        Write-Host "Not modified in boot time" -ForegroundColor Green
+    }
 }
